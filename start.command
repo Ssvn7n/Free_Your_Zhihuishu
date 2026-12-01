@@ -16,8 +16,14 @@ fi
 # 检查并安装依赖
 if ! python3 -c "import playwright" &>/dev/null; then
     echo "[1/3] 检测到依赖未安装，开始安装..."
-    pip3 install -r requirements.txt
-    python3 -m playwright install chromium
+    python3 -m pip install -r requirements.txt
+fi
+
+# 需要系统里有一个真实浏览器：默认驱动 Edge，只装 Chrome 就在 config.json 里设 browserChannel
+if [ ! -d "/Applications/Microsoft Edge.app" ] && [ ! -d "/Applications/Google Chrome.app" ]; then
+    echo "[提示] 未检测到 Edge 或 Chrome，请先安装其中之一（推荐 Edge）"
+    read -p "按回车退出..."
+    exit 1
 fi
 
 # 检查登录态

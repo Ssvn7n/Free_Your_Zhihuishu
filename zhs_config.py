@@ -13,6 +13,8 @@ _DEFAULTS = {
     "courseId": "",             # 数字型 courseId，课程 URL 或接口里可查
     "myName": "",               # 自己在问答区显示的昵称，用于识别"我的提问"
     "qaRole": "2",
+    "habitChapter": "",         # 每日学习从哪一节开始播放，如 "2.1"；留空则取列表第一个视频
+    "browserChannel": "msedge", # 浏览器内核：msedge / chrome
 }
 
 _cache = None

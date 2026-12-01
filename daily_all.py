@@ -6,6 +6,7 @@
     python3 daily_all.py --skip-qa            # 只播放
     python3 daily_all.py --skip-habit         # 只做问答
 
+从哪一节开始播放由 config.json 的 habitChapter 决定，也可用 --chapter 临时指定。
 两个子任务各自独立进程，任一失败不影响另一个；退出码为两者中最严重的。
 """
 import argparse
@@ -24,7 +25,8 @@ def spawn(cmd):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--habit-minutes", type=int, default=25)
-    ap.add_argument("--chapter", default="6.14")
+    ap.add_argument("--chapter", default=None,
+                    help="起始章节（如 2.1）；不填则读 config.json 的 habitChapter")
     ap.add_argument("--qa-max", type=int, default=3)
     ap.add_argument("--qa-max-answers", type=int, default=3)
     ap.add_argument("--skip-habit", action="store_true")
@@ -35,9 +37,11 @@ def main():
     t0 = time.time()
 
     if not args.skip_habit:
-        procs.append(("habit", spawn([sys.executable, "-u", SCRIPT_HABIT,
-                                      "--minutes", str(args.habit_minutes),
-                                      "--chapter", args.chapter])))
+        habit_cmd = [sys.executable, "-u", SCRIPT_HABIT,
+                     "--minutes", str(args.habit_minutes)]
+        if args.chapter:
+            habit_cmd += ["--chapter", args.chapter]
+        procs.append(("habit", spawn(habit_cmd)))
     if not args.skip_qa:
         procs.append(("qa", spawn([sys.executable, "-u", SCRIPT_QA,
                                    "--max", str(args.qa_max),

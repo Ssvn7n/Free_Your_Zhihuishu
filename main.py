@@ -5,7 +5,7 @@ from pathlib import Path
 from logger import setup_logger
 
 AUTHOR = "Ssvn7n"
-REPO = "https://github.com/Ssvn7n/zhs-auto"
+REPO = "https://github.com/Ssvn7n/Free_Your_Zhihuishu"
 
 
 def _print_banner():
@@ -43,7 +43,7 @@ def build_parser():
     p_run.add_argument("-s", "--speed", type=float, default=1.0, help="播放倍速（默认 1.0；平台按真实观看时长折算，倍速越高越难刷满）")
     p_run.add_argument("--start", default=None, help="从指定章节开始（如 1.10）")
     p_run.add_argument("--limit", type=int, default=None, help="本次最多刷几个视频（用于小范围验证）")
-    p_run.add_argument("--channel", default="msedge", help="浏览器内核（msedge/chrome，默认 msedge 真实浏览器）")
+    p_run.add_argument("--channel", default=None, help="浏览器内核（msedge/chrome，默认读 config.json 的 browserChannel，缺省 msedge）")
     p_run.add_argument("--headless", action="store_true", help="无头模式")
 
     return parser
@@ -66,7 +66,8 @@ def main():
     elif args.command == "run":
         from browser import Browser
         from commander import Commander
-        browser = Browser(state_dir=state_dir, headless=args.headless, channel=args.channel)
+        channel = args.channel or cfg.get("browserChannel") or "msedge"
+        browser = Browser(state_dir=state_dir, headless=args.headless, channel=channel)
         context = browser.start()
         page = context.new_page()
         cmd = Commander(page, args.course, speed=args.speed, start=args.start,

@@ -1,9 +1,11 @@
-"""规律学习：每日播放课程视频累计学习时长（默认 30 分钟）。
+"""规律学习：每日播放课程视频累计学习时长（默认 25 分钟）。
 
 用法：
-    python3 habit_daily.py            # 播 30 分钟
+    python3 habit_daily.py                 # 播 25 分钟
     python3 habit_daily.py --minutes 3
-    python3 habit_daily.py --chapter 6.14
+    python3 habit_daily.py --chapter 2.1  # 指定从哪一节开始
+
+章节优先取 --chapter，其次 config.json 的 habitChapter，都没有就播列表第一个视频。
 
 说明：
 - 只做「播放 + 保活」，不改倍速、不改音量（--mute-audio 在标签页层静音）
@@ -30,15 +32,19 @@ def now():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--minutes", type=int, default=30)
-    ap.add_argument("--chapter", default="6.14")
+    ap.add_argument("--minutes", type=int, default=25)
+    ap.add_argument("--chapter", default=None,
+                    help="起始章节（如 2.1）；不填则读 config.json 的 habitChapter，再缺省取第一个视频")
     ap.add_argument("--headless", action="store_true")
     args = ap.parse_args()
 
     target_sec = args.minutes * 60
+    # 章节号属于个人课程信息，不写死在代码里
+    chapter = args.chapter or zhs_config.load().get("habitChapter") or ""
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(channel="msedge", headless=args.headless,
+        channel = zhs_config.load().get("browserChannel") or "msedge"
+        b = pw.chromium.launch(channel=channel, headless=args.headless,
                                args=["--disable-blink-features=AutomationControlled",
                                      "--no-proxy-server", "--mute-audio"])
         ctx = b.new_context(storage_state="state/storage_state.json",
@@ -59,10 +65,13 @@ def main():
             except Exception:
                 pass
 
-        # 按章节号点视频（点条目左侧，避开 AI 气泡）
+        # 按章节号点视频（点条目左侧，避开 AI 气泡）；没指定章节就点列表里第一个视频
         clicked = False
         for _ in range(3):
-            items = page.locator("li").filter(has_text=args.chapter)
+            if chapter:
+                items = page.locator("li").filter(has_text=chapter)
+            else:
+                items = page.locator("li").filter(has_text=re.compile(r"\d+:\d{2}:\d{2}"))
             if items.count() == 0:
                 time.sleep(2)
                 continue
@@ -72,7 +81,7 @@ def main():
                 break
             except Exception:
                 time.sleep(1)
-        print(f"[{now()}] 点击章节 {args.chapter}: {clicked}", flush=True)
+        print(f"[{now()}] 点击章节 {chapter or '首个视频'}: {clicked}", flush=True)
         time.sleep(6)
 
         def seek_zero():

@@ -8,6 +8,8 @@ for _k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY"
 
 from playwright.sync_api import sync_playwright
 
+import zhs_config
+
 URL = "https://qah5.zhihuishu.com/qa.html"
 QR = os.path.abspath("state/qa_qrcode.png")
 
@@ -15,7 +17,8 @@ QR = os.path.abspath("state/qa_qrcode.png")
 def main():
     os.makedirs("state", exist_ok=True)
     with sync_playwright() as pw:
-        b = pw.chromium.launch(channel="msedge", headless=False,
+        channel = zhs_config.load().get("browserChannel") or "msedge"
+        b = pw.chromium.launch(channel=channel, headless=False,
                                args=["--disable-blink-features=AutomationControlled",
                                      "--no-proxy-server", "--mute-audio"])
         ctx = b.new_context(storage_state="state/storage_state.json",
