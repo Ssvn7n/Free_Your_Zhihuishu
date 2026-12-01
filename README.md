@@ -1,8 +1,15 @@
-# zhs-auto
+<h1 align="center">Free Your Zhihuishu</h1>
 
-[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+<p align="center">
+  <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/"><img src="https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg" alt="License: CC BY-NC-SA 4.0"></a>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.10+">
+</p>
 
-智慧树 / 知到 在线课程的**浏览器自动化**工具。不逆向加密接口，而是驱动真实浏览器，让页面自己完成播放与进度上报；同时处理学习过程中的弹题、每日学习时长与课程问答。
+<p align="center">智慧树 / 知到 在线课程的浏览器自动化工具 · 本地运行 · 不破解接口</p>
+
+---
+
+不逆向加密算法，而是用 Playwright 驱动你本机的真实浏览器：页面自己完成加密与进度上报，脚本只负责「点播放、答弹题、核对进度」。同时覆盖每日学习时长与课程问答。
 
 > ⚠️ **先读这段**
 > 本工具仅用于技术学习与自动化测试研究。用它刷课可能违反学校的学术诚信规定，也可能被平台判定为异常学习行为，导致进度清零、账号受限或学分作废。**请自行评估风险后再决定是否使用**，作者不承担任何后果。
@@ -20,23 +27,93 @@
 | 课程问答 | 从「最新」列表挑回复少的问题作答，并对回答过自己提问的同学做互惠回答 |
 | 并发执行 | 播放与问答可同时跑，互不阻塞 |
 
-> 说明：平台按**真实观看时长**折算进度。实测 1.5 倍速只能刷到约 65%（≈1/1.5），所以默认 1.0 倍速。
+> 平台按**真实观看时长**折算进度。实测 1.5 倍速只能刷到约 65%（≈1/1.5），所以默认 1.0 倍速。
 
 ---
 
-## 二、准备工作
+## 二、最省事：让 AI 帮你装
 
-需要三样东西，都没装的话按顺序来：
+不想敲命令的话，把下面**整段**复制，发给 WorkBuddy、豆包工作、Claude Code、Cursor 这类**能读写本地文件、执行终端命令**的 AI 助手，它会自己完成下载、装依赖、填配置、等你扫码、试跑。
+
+```text
+你现在帮我在这台电脑上部署并跑通一个开源项目：
+https://github.com/Ssvn7n/Free_Your_Zhihuishu
+
+它是一个用 Playwright 驱动本机真实浏览器（Edge / Chrome）完成智慧树网课学习的工具，不破解接口。
+
+请按顺序执行，每完成一步用一句话汇报「做了什么 + 结果如何」；遇到需要我操作的地方，停下来等我确认：
+
+【1. 环境检查】
+- 确认 python3 版本 ≥ 3.10、git 可用、已安装 Edge 或 Chrome。
+- 缺什么告诉我怎么装，不要擅自安装系统级软件。
+- 如果我在 Windows 上，把下文所有 python3 换成 py。
+
+【2. 下载代码】
+- git clone 到一个方便的位置（建议 ~/zhs-auto，Windows 为 %USERPROFILE%\zhs-auto）。
+- 如果目录已存在，先问我是否覆盖，不要直接删除。
+
+【3. 安装依赖】
+- 进入项目目录，执行 pip install -r requirements.txt。
+- 若提示 pip 不是命令，改用 python3 -m pip。
+
+【4. 生成配置】
+- 复制 config.example.json 为 config.json。
+- 然后向我要下面这几个值（不要自己猜，也不要用示例值凑）：
+  · recruitAndCourseId —— 我打开课程学习页后，地址栏 ?recruitAndCourseId= 后面那一串
+  · recruitId 和 courseId —— 我打开「成绩分析」页后，地址栏里 recruitId= 与 courseId= 后面的数字
+  · myName —— 我在课程问答区显示的昵称，可以不填
+- 拿到后写入 config.json。
+
+【5. 扫码登录】
+- 用后台方式启动 python3 main.py login（它会一直阻塞等待扫码）。
+- 脚本会把二维码截图保存到 state/ 下，并在日志里打印路径；把这个路径发给我，等我回复「扫好了」再继续。
+- 需要问答功能的话，再用同样方式运行一次 python3 qa_login.py。
+
+【6. 小范围验证】
+- 运行 python3 main.py run -c <课程ID> --limit 1
+- 把日志里「完成」「进度」相关的行贴给我，确认进度百分比确实有变化。
+- 成功后停下来问我是否要全量执行，不要擅自全量。
+
+【7. 日常自动化（可选）】
+- 如果我需要每天自动跑，在本机配置每天 20:30 执行 daily_all.py 的定时任务：
+  macOS 用 launchd，Windows 用任务计划程序，Linux 用 cron。
+- 配好后告诉我在哪里看日志、怎么临时停用。
+
+【硬性要求】
+1. config.json、state/、日志和截图只留在本机：不要上传，不要提交到 git，不要粘贴到任何在线服务。
+2. 不要改代码里的倍速（保持 1.0），不要开无头模式，不要多开窗口。
+3. 浏览器窗口必须保持可见：扫码和弹题都需要真实窗口。
+4. 命令报错时先把完整报错读完再动手；同一个错误试两次仍不行就停下来，把完整报错发给我。
+5. 全程用中文沟通。
+6. 如果你运行在云端、无法访问我本机的终端或文件，请直接说明，不要假装执行。
+```
+
+**怎么用这段 prompt**
+
+1. 在 WorkBuddy / 豆包工作里新建会话，确认它跑在**你自己的电脑**上（能读写本地文件、能执行命令），而不是云端沙箱——云端没有你的浏览器，也没法扫码
+2. 把上面整段粘进去发送
+3. 它问你要课程 ID 时，照第四节的说明找给它；弹出二维码时用手机扫
+4. 其余步骤它会自己做完，你只需要在「扫码」和「是否全量」两处点确认
+
+全程只有两件事必须你亲自做：**提供课程 ID**、**手机扫码**。装好之后，日常只需要跟它说一句「跑一下今天的 daily_all.py」。
+
+> 如果 AI 助手没有终端或文件读写权限，它会提示你授权；按提示打开即可。实在不行就走下面的手动流程。
+
+---
+
+## 三、准备工作
+
+需要三样东西：
 
 1. **Python 3.10 或更高**
    - macOS：终端执行 `python3 --version` 能输出版本号即可；没有就去 python.org 下载安装包
    - Windows：安装时**务必勾选 “Add Python to PATH”**
-2. **Edge 或 Chrome 浏览器**（推荐系统自带的 Edge，兼容性最好）
+2. **Edge 或 Chrome 浏览器**（推荐系统自带的 Edge，兼容性最好；只装了 Chrome 的话，把配置里的 `browserChannel` 改成 `chrome`）
 3. **手机上的「知到」App**（用于扫码登录，无法用账号密码替代）
 
 ---
 
-## 三、快速开始（5 步）
+## 四、手动安装（5 步）
 
 ### 第 1 步：把项目下到本地
 
@@ -51,10 +128,11 @@ cd zhs-auto
 
 ```bash
 pip install -r requirements.txt
-python -m playwright install chromium
 ```
 
 > Windows 若提示 `pip` 不是命令，把 `pip` 换成 `python -m pip`；`python` 也可换成 `py`。
+>
+> 不需要额外下载浏览器内核：脚本默认调用系统已安装的 Edge。
 
 ### 第 3 步：填写配置文件
 
@@ -62,18 +140,23 @@ python -m playwright install chromium
 cp config.example.json config.json
 ```
 
-用记事本 / VS Code 打开 `config.json`，填四个字段：
+> Windows 上把这条换成 `copy config.example.json config.json`。
+
+用记事本 / VS Code 打开 `config.json`：
 
 ```json
 {
   "recruitAndCourseId": "课程学习页 URL 里的那一长串",
   "recruitId": "数字型 recruitId",
   "courseId": "数字型 courseId",
-  "myName": "你在问答区显示的昵称"
+  "myName": "你在问答区显示的昵称",
+  "qaRole": "2",
+  "habitChapter": "",
+  "browserChannel": "msedge"
 }
 ```
 
-**怎么找这三个值？**
+**怎么找这几个值？**
 
 1. 浏览器打开课程学习页，地址栏形如
    `https://studyvideoh5.zhihuishu.com/stuStudy?recruitAndCourseId=xxxxxxxx`
@@ -82,6 +165,8 @@ cp config.example.json config.json
    `...stuLearnReportNew/index?recruitId=XXXXXX&courseId=YYYYYY`
    → 分别填入 `recruitId` 与 `courseId`
 3. `myName` 填问答区显示的昵称，用于识别「我的提问」；不填也能跑，只是没有互惠回答
+4. `habitChapter` 是每日学习从哪一节开始循环播放，形如 `2.1`；留空则播列表第一个视频
+5. `browserChannel` 填 `msedge` 或 `chrome`，决定用哪个浏览器；只装了 Chrome 就改成 `chrome`
 
 > `config.json` 已被 `.gitignore` 排除，不会被提交到仓库。
 
@@ -91,7 +176,7 @@ cp config.example.json config.json
 python main.py login
 ```
 
-会弹出浏览器并自动打开二维码图片，用「知到」App 扫一下即可。登录态保存在 `state/`，之后不用重复扫。
+会弹出浏览器并把二维码截图到 `state/qrcode.png`（macOS 会自动打开图片），用「知到」App 扫一下即可。登录态保存在 `state/`，之后不用重复扫。
 
 若还要用问答功能，再单独登录一次问答子站：
 
@@ -110,7 +195,7 @@ python main.py run -c <你的 recruitAndCourseId> --limit 1
 
 ---
 
-## 四、日常使用
+## 五、日常使用
 
 ### 刷课
 
@@ -136,13 +221,14 @@ python daily_all.py
 
 ```bash
 python habit_daily.py --minutes 25      # 只刷学习时长
+python habit_daily.py --chapter 2.1      # 指定从哪一节开始
 python qa_daily.py --dry-run            # 只看候选题目，不提交
 python qa_daily.py --max 3              # 只做问答
 ```
 
 ---
 
-## 五、让它每天自动跑
+## 六、让它每天自动跑
 
 脚本不常驻，用系统自带的定时任务即可。**建议固定一个时间（例如 20:30）**，贴近真实作息更稳妥。
 
@@ -195,7 +281,7 @@ crontab -e
 
 ---
 
-## 六、参数速查
+## 七、参数速查
 
 | 命令 | 参数 | 说明 |
 |---|---|---|
@@ -203,16 +289,20 @@ crontab -e
 | | `-s` | 倍速，默认 1.0 |
 | | `--start` | 起始章节，如 `2.1` |
 | | `--limit` | 本次最多刷几个视频 |
-| | `--channel` | `msedge` / `chrome`，默认 `msedge` |
+| | `--channel` | `msedge` / `chrome`，默认读 `config.json` 的 `browserChannel` |
 | `daily_all.py` | `--habit-minutes` | 每日播放分钟数，默认 25 |
+| | `--chapter` | 从哪一节开始播放，默认读 `config.json` 的 `habitChapter` |
 | | `--qa-max` | 问答最多答几题，默认 3 |
 | | `--skip-habit` / `--skip-qa` | 跳过其中一个子任务 |
-| `qa_daily.py` | `--max-answers` | 只挑回答数 ≤ 该值的题目，默认 3 |
+| `habit_daily.py` | `--minutes` | 播放分钟数，默认 25 |
+| | `--chapter` | 从哪一节开始播放 |
+| `qa_daily.py` | `--max` | 本次最多回答几题，默认 3 |
+| | `--max-answers` | 只挑回答数不超过该值的题目，默认 3 |
 | | `--dry-run` | 只列候选，不提交 |
 
 ---
 
-## 七、常见问题
+## 八、常见问题
 
 **Q1：提示「未检测到课程列表」，或一直显示 0 个视频？**
 页面加载慢或登录态失效。先在浏览器手动打开一次课程页，确认能正常显示；仍不行就重新 `python main.py login`。
@@ -220,24 +310,27 @@ crontab -e
 **Q2：视频播完进度只有 60%~70%？**
 用了倍速。平台按真实时长折算，改成 1.0 倍速重跑，脚本会把进度条拖回断点自动补刷。
 
-**Q3：被安全软件拦截？**
+**Q3：启动报错找不到浏览器（`Chromium distribution 'msedge' is not found`）？**
+没装 Edge。装一个 Edge，或把 `config.json` 里的 `browserChannel` 改成 `chrome`。
+
+**Q4：被安全软件拦截？**
 自动化需要驱动浏览器，属正常行为，按提示放行即可。请只在本机运行，不要放到公网服务器。
 
-**Q4：问答提示登录失效？**
+**Q5：问答提示登录失效？**
 问答是独立子站，会话会过期。运行 `python qa_login.py` 重新扫码。
 
-**Q5：问答一条都没发出去？**
+**Q6：问答一条都没发出去？**
 脚本只答能匹配到课程知识点的题目，匹配不上会跳过（宁少勿滥，避免被判「无效回答」）。可先用 `--dry-run` 看候选。
 
-**Q6：能不能多开、能不能加速？**
+**Q7：能不能多开、能不能加速？**
 不建议。多账号并发与异常速度都是风控重点，收益远小于风险。
 
-**Q7：会不会被封号？**
+**Q8：会不会被封号？**
 有概率。平台具备行为分析能力，本工具只是尽量贴近真人操作，**不承诺安全**。是否使用请自行判断。
 
 ---
 
-## 八、目录结构
+## 九、目录结构
 
 | 文件 | 作用 |
 |---|---|
@@ -250,20 +343,21 @@ crontab -e
 | `qa_login.py` | 问答子站登录 |
 | `daily_all.py` | 每日任务并发入口 |
 | `zhs_config.py` | 统一读取 `config.json` / 环境变量 |
+| `config.example.json` | 配置模板（复制为 `config.json` 后填写） |
 | `recon.py` | 侦察工具：采集课程列表与网络请求，便于二次开发 |
 | `utils.py` / `logger.py` | 节奏随机、日志 |
 
-运行时数据：`state/`（登录态、问答记录）、`shots/`（巡检截图），均不会提交。
+运行时数据：`state/`（登录态、二维码、问答记录）、`shots/`（巡检截图），均不会提交。
 
 ---
 
-## 九、工作原理（一句话版）
+## 十、工作原理（一句话版）
 
 不破解签名：用 Playwright 驱动真实浏览器，页面自己完成加密与上报；脚本只负责「点播放、答弹题、核对进度」。因此平台改动加密算法时，本工具通常不必跟着改。
 
 ---
 
-## 十、安全与隐私
+## 十一、安全与隐私
 
 - 仓库内**不含**任何账号、课程 ID、Cookie 或截图
 - 登录态只保存在本地 `state/`，已加入 `.gitignore`
@@ -272,7 +366,7 @@ crontab -e
 
 ---
 
-## 十一、协议
+## 十二、协议
 
 本项目采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)：**署名 - 非商业性使用 - 相同方式共享**。
 
