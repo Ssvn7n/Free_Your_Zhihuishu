@@ -3,17 +3,52 @@ state/
 config.json
 recon.json
 shots/
+qbank.json
+qa_questions.json
+qa_api.json
 
-# 日志与缓存
+# 作业/考试相关（含课程与题目信息，仅本地使用）
+exam_*.py
+exam_*.json
+exam_analysis/
+questions_*.json
+answers_*.json
+result_*.json
+analysis*.json
+analysis*.txt
+check*.json
+check*.txt
+cap_*.json
+cdp_*.json
+list_*.json
+paper_*.json
+probe*.json
+wrongs*.json
+fill*.json
+submit*.json
+solve*.json
+fetch*.json
+dump*.json
+homework_list.json
+worklists.json
+review_*.json
+report_api.json
+route_bodies.json
+score_api.json
+qa_answer_batch.py
+
+# 日志、截图与缓存
 *.log
+*.txt
+*.png
+*.html
 __pycache__/
 *.pyc
+js_analysis/
 
 # 开发期诊断产物
 diag_*.py
 diagnose*.py
-js_analysis/
-*.png
 
 # 系统文件
 .DS_Store

@@ -16,6 +16,8 @@
 - **进度核对与补刷**：每节播完刷新核对真实进度，未满 90% 会拖回断点续刷
 - **断点续刷**：随时中断，下次从上次位置继续
 - **低检测风险**：真实鼠标点击、不修改静音状态（标签页层静音）、随机鼠标活动
+- **每日规律学习**：可压缩到 25 分钟/天，满足「每日学习 ≥25 分钟记 1 天」的习惯分规则
+- **课程问答互助**：自动挑「最新 + 回答少」的问题作答，并回评曾回答过我提问的同学；播放与问答可并发执行
 
 ## 环境要求
 
@@ -71,6 +73,61 @@ python main.py run -c <课程ID> --limit 3
 
 macOS 也可以双击 `start.command`，按提示输入课程 ID 即可。
 
+### 4. 每日并发任务（播放 + 问答）
+
+`daily_all.py` 会同时启动两个子进程：播放 25 分钟累计学习时长、抓问答区作答，互不阻塞。
+
+```bash
+# 默认：播放 25 分钟 + 答 3 题
+python daily_all.py
+
+# 自定义
+python daily_all.py --habit-minutes 25 --qa-max 3 --chapter 6.14
+
+# 只做其中一项
+python daily_all.py --skip-qa
+python daily_all.py --skip-habit
+```
+
+配合系统定时（cron / launchd）或本工具的自动化，即可每天固定时间执行。
+
+### 5. 问答自动作答
+
+```bash
+python qa_daily.py --dry-run          # 只看候选，不提交
+python qa_daily.py --max 3            # 最多答 3 题
+python qa_daily.py --max-answers 3    # 只挑回答数 ≤3 的新问题
+```
+
+行为说明：
+
+- 题目列表从页面运行时数据读取，按「最新」排序，优先回答**回复少**的问题
+- 只答能匹配到课程知识点的题目，匹配不上就跳过，避免被判「无效回答」
+- 已答题目记录在 `state/qa_history.json`，不会重复作答
+- **互助逻辑**：读取「我的提问」下新增的回答者，去回答对方提的问题（每人一次）
+
+首次使用需要单独扫码登录问答子站：
+
+```bash
+python qa_login.py     # 弹出二维码，扫码后保存 state/qa_state.json
+```
+
+## 配置说明
+
+`config.json` 保存课程与问答参数（该文件已被 `.gitignore` 排除，不会提交）：
+
+```json
+{
+  "recruitAndCourseId": "课程学习页 URL 里的 recruitAndCourseId",
+  "recruitId": "数字型 recruitId",
+  "courseId": "数字型 courseId",
+  "myName": "你在问答区显示的昵称（可留空）",
+  "qaRole": "2"
+}
+```
+
+字段也可用环境变量覆盖，如 `ZHS_RECRUITID`、`ZHS_COURSEID`。参考 `config.example.json`。
+
 ## 参数说明
 
 | 参数 | 说明 | 默认 |
@@ -102,6 +159,11 @@ macOS 也可以双击 `start.command`，按提示输入课程 ID 即可。
 | `recon.py` | 侦察工具：采集课程列表与网络请求，便于二次开发 |
 | `utils.py` | 节奏随机等辅助函数 |
 | `logger.py` | 日志 |
+| `habit_daily.py` | 每日规律学习：把视频拖回开头播放 N 分钟，播完自动重播 |
+| `qa_daily.py` | 课程问答：挑回复少的新问题作答 + 互助回评 |
+| `qa_login.py` | 问答子站单独扫码登录 |
+| `daily_all.py` | 每日任务总入口，播放与问答并发执行 |
+| `zhs_config.py` | 统一读取 `config.json` / 环境变量，避免硬编码课程参数 |
 
 运行时会在 `state/` 存登录态、`shots/` 存巡检截图（每 15 分钟一张），两者都已被 `.gitignore` 排除。
 
