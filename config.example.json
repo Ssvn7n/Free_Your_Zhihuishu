@@ -1,7 +1,7 @@
 {
-  "recruitAndCourseId": "从课程学习页 URL 复制的 recruitAndCourseId",
-  "recruitId": "数字型 recruitId（课程页接口或问答页 URL 中可见）",
-  "courseId": "数字型 courseId（同上）",
-  "myName": "你在问答区显示的昵称，用于识别自己的提问，可留空",
+  "recruitAndCourseId": "",
+  "recruitId": "",
+  "courseId": "",
+  "myName": "",
   "qaRole": "2"
 }
