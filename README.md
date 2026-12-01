@@ -7,6 +7,8 @@
 
 <p align="center">智慧树 / 知到 在线课程的浏览器自动化工具 · 本地运行 · 不破解接口</p>
 
+> **懒人通道**：不想看文档？直接跳到第二节，把那段 prompt 复制给 AI 助手——下载、装依赖、填配置、等你扫码，都由它来做。
+
 ---
 
 不逆向加密算法，而是用 Playwright 驱动你本机的真实浏览器：页面自己完成加密与进度上报，脚本只负责「点播放、答弹题、核对进度」。同时覆盖每日学习时长与课程问答。
@@ -201,7 +203,7 @@ python main.py run -c <你的 recruitAndCourseId> --limit 1
 ### 刷课
 
 ```bash
-python main.py run -c <课程ID>                 # 全量
+python main.py run -c <课程ID>                # 全量
 python main.py run -c <课程ID> -s 1.0          # 指定倍速
 python main.py run -c <课程ID> --start 2.1     # 从第 2 章第 1 节开始
 python main.py run -c <课程ID> --limit 3       # 只刷 3 个
@@ -222,7 +224,7 @@ python daily_all.py
 
 ```bash
 python habit_daily.py --minutes 25      # 只刷学习时长
-python habit_daily.py --chapter 2.1      # 指定从哪一节开始
+python habit_daily.py --chapter 2.1     # 指定从哪一节开始
 python qa_daily.py --dry-run            # 只看候选题目，不提交
 python qa_daily.py --max 3              # 只做问答
 ```
