@@ -1,0 +1,9 @@
+{
+  "login_url": "https://passport.zhihuishu.com/",
+  "headless": false,
+  "state_dir": "state",
+  "speed": 1.0,
+  "random_interval": [3, 8],
+  "max_daily_minutes": 120,
+  "log_level": "INFO"
+}

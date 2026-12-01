@@ -1,0 +1,19 @@
+# 登录态与运行时数据（绝不可提交）
+state/
+config.json
+recon.json
+shots/
+
+# 日志与缓存
+*.log
+__pycache__/
+*.pyc
+
+# 开发期诊断产物
+diag_*.py
+diagnose*.py
+js_analysis/
+*.png
+
+# 系统文件
+.DS_Store
