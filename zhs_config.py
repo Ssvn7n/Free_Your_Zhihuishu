@@ -57,8 +57,9 @@ def course_url():
 
 
 def qa_url():
+    """问答首页。带 fromUrl=2：与从课程页「课程问答」入口跳转一致，直链容易被判未授权。"""
     cfg = require("courseId", "recruitId")
-    return ("https://qah5.zhihuishu.com/qa.html#/web/home/%s?role=%s&recruitId=%s"
+    return ("https://qah5.zhihuishu.com/qa.html#/web/home/%s?role=%s&recruitId=%s&fromUrl=2"
             % (cfg["courseId"], cfg.get("qaRole", "2"), cfg["recruitId"]))
 
 

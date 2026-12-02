@@ -224,6 +224,32 @@ def answerers_of(page, qid, my_name):
     return [n for n in names if n and n != my_name]
 
 
+def open_qa(page):
+    """进入问答首页：先试带 fromUrl=2 的入口；被判未授权时改从课程页跳转。"""
+    page.goto(zhs_config.qa_url(), wait_until="commit", timeout=60000)
+    time.sleep(8)
+    if "qah5.zhihuishu.com" in page.url:
+        return page
+    print(f"[{now()}] 直链未授权，改从课程页「课程问答」跳转", flush=True)
+    try:
+        page.goto(zhs_config.course_url(), wait_until="domcontentloaded", timeout=60000)
+        time.sleep(5)
+        try:
+            page.get_by_text("更多", exact=True).first.click(timeout=3000)
+            time.sleep(1)
+        except Exception:
+            pass
+        href = page.evaluate(
+            """() => { const a = document.querySelector('a[href*="qah5.zhihuishu.com"]'); return a ? a.href : ''; }""")
+        if href:
+            print(f"[{now()}] 跳转链接: {href[:90]}", flush=True)
+            page.goto(href, wait_until="commit", timeout=60000)
+            time.sleep(8)
+    except Exception as e:
+        print(f"[{now()}] 跳转失败: {str(e)[:80]}", flush=True)
+    return page
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--max", type=int, default=3, help="本次最多回答几题")
@@ -243,8 +269,8 @@ def main():
                             viewport={"width": 1440, "height": 900},
                             locale="zh-CN", timezone_id="Asia/Shanghai")
         page = ctx.new_page()
-        page.goto(zhs_config.qa_url(), wait_until="commit", timeout=60000)
-        time.sleep(10)
+        page = open_qa(page)
+        time.sleep(2)
 
         qs = []
         for attempt in range(4):
