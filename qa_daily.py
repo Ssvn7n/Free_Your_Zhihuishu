@@ -224,29 +224,71 @@ def answerers_of(page, qid, my_name):
     return [n for n in names if n and n != my_name]
 
 
+PORTAL = "https://onlineweb.zhihuishu.com/onlinestuh5"
+
+
 def open_qa(page):
-    """进入问答首页：先试带 fromUrl=2 的入口；被判未授权时改从课程页跳转。"""
-    page.goto(zhs_config.qa_url(), wait_until="commit", timeout=60000)
-    time.sleep(8)
-    if "qah5.zhihuishu.com" in page.url:
-        return page
-    print(f"[{now()}] 直链未授权，改从课程页「课程问答」跳转", flush=True)
+    """进入问答首页：主路径是学生门户 → 课程卡片「问答」→ qah5。
+
+    qah5 直链会被判未授权、反复 400，故只在门户跳转失败时才退回直链。
+    返回实际承载问答页的 page（门户可能开新标签）。
+    """
+    ctx = page.context
     try:
-        page.goto(zhs_config.course_url(), wait_until="domcontentloaded", timeout=60000)
-        time.sleep(5)
+        page.goto(PORTAL, wait_until="domcontentloaded", timeout=90000)
+        time.sleep(6)
+        # 门户卡片渲染有延迟，先等「问答」入口出现再点
         try:
-            page.get_by_text("更多", exact=True).first.click(timeout=3000)
-            time.sleep(1)
+            page.wait_for_function("""() => [...document.querySelectorAll('*')].some(e =>
+                e.children.length === 0 && ['问答', '课程问答'].includes((e.innerText || '').trim()))""",
+                timeout=20000)
         except Exception:
             pass
-        href = page.evaluate(
-            """() => { const a = document.querySelector('a[href*="qah5.zhihuishu.com"]'); return a ? a.href : ''; }""")
-        if href:
-            print(f"[{now()}] 跳转链接: {href[:90]}", flush=True)
-            page.goto(href, wait_until="commit", timeout=60000)
-            time.sleep(8)
+        if "login.zhihuishu.com" in page.url or "passport.zhihuishu.com" in page.url:
+            print(f"[{now()}] 门户登录态已过期，请先运行 python3 qa_login.py", flush=True)
+        else:
+            # 门户的「问答」挂在 a 标签上，坐标点击在 headless 下不生效，改用 DOM 点击 + 监听 popup
+            js_click = """() => {
+              const leaf = [...document.querySelectorAll('*')].find(e =>
+                e.children.length === 0 && ['问答', '课程问答'].includes((e.innerText || '').trim()));
+              if (!leaf) return 'no-leaf';
+              let n = leaf;
+              for (let i = 0; i < 5 && n; i++) {
+                if (n.tagName === 'A' || getComputedStyle(n).cursor === 'pointer') {
+                  n.click();
+                  return 'clicked-' + n.tagName;
+                }
+                n = n.parentElement;
+              }
+              leaf.click();
+              return 'clicked-leaf';
+            }"""
+            clicked = "not-run"
+            pop = None
+            try:
+                with page.expect_popup(timeout=15000) as info:
+                    clicked = page.evaluate(js_click)
+                pop = info.value
+            except Exception as e:
+                print(f"[{now()}] popup 未出现: {str(e)[:60]}", flush=True)
+            print(f"[{now()}] 门户问答点击: {clicked}", flush=True)
+            if pop is not None:
+                pop.wait_for_load_state("domcontentloaded", timeout=30000)
+                pop.wait_for_timeout(5000)
+                print(f"[{now()}] 已从门户进入问答", flush=True)
+                return pop
+            if "qah5.zhihuishu.com" in page.url:
+                time.sleep(4)
+                print(f"[{now()}] 已从门户进入问答（同页）", flush=True)
+                return page
+            print(f"[{now()}] 门户问答按钮无响应", flush=True)
     except Exception as e:
-        print(f"[{now()}] 跳转失败: {str(e)[:80]}", flush=True)
+        print(f"[{now()}] 门户跳转异常: {str(e)[:80]}", flush=True)
+
+    # 兜底：直链（部分账号可用）
+    print(f"[{now()}] 退回直链入口", flush=True)
+    page.goto(zhs_config.qa_url(), wait_until="commit", timeout=60000)
+    time.sleep(8)
     return page
 
 

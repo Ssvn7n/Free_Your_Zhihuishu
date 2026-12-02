@@ -1,11 +1,13 @@
-"""课程问答（qah5）扫码登录：从课程页「课程问答」入口跳转，扫码后保存登录态。
+"""课程问答（qah5）登录：从学生门户进入问答并扫码。
 
-为什么不直链：qah5 是独立子站，会话与课程站分开；直链打开会被 passport 判为未授权。
-从课程学习页的入口跳转，会带上 fromUrl=2 来源标识，与真人操作一致。
+入口链路（直链会被判未授权、反复 400，故统一走门户）：
+    https://onlineweb.zhihuishu.com/onlinestuh5
+      → 课程卡片「问答」
+      → qah5
 
-登录成功后，同一浏览器上下文里的课程站与问答站 cookie 会一起写回：
+登录成功后按需写回：
+- state/storage_state.json 课程站与门户（顺带续期）
 - state/qa_state.json      问答任务使用
-- state/storage_state.json 课程任务使用（顺带续期）
 """
 import os
 import subprocess
@@ -18,67 +20,145 @@ from playwright.sync_api import sync_playwright
 
 import zhs_config
 
+PORTAL = "https://onlineweb.zhihuishu.com/onlinestuh5"
 QR = os.path.abspath("state/qa_qrcode.png")
 QA_HOST = "qah5.zhihuishu.com"
 LOGIN_HOSTS = ("login.zhihuishu.com", "passport.zhihuishu.com")
 
 
-def _dismiss(page):
-    for t in ("不再提示", "我知道了"):
+def _text(page):
+    try:
+        return page.evaluate("() => document.body.innerText || ''") or ""
+    except Exception:
+        return ""
+
+
+def _on_login(page):
+    u = page.url
+    if any(h in u for h in LOGIN_HOSTS):
+        return True
+    t = _text(page)
+    return ("扫码" in t and "账号登录" in t and "共享课" not in t)
+
+
+def _portal_ready(page):
+    u = page.url
+    if "onlineweb.zhihuishu.com" not in u:
+        return False
+    t = _text(page)
+    return any(k in t for k in ("共享课", "进行中", "成绩分析", "思想道德"))
+
+
+def _dump_qa_entries(page):
+    return page.evaluate("""() => {
+      const out = [];
+      document.querySelectorAll('*').forEach(e => {
+        if (e.children.length) return;
+        const t = (e.innerText || '').trim();
+        if (t !== '问答' && t !== '课程问答') return;
+        const r = e.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return;
+        out.push({t, x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2)});
+      });
+      return out;
+    }""")
+
+
+def _scan_qr(page):
+    """在 passport 登录页切到扫码并截二维码，返回是否截到图片。"""
+    try:
+        page.get_by_text("扫码", exact=True).first.click(timeout=6000)
+        print("已切到扫码登录", flush=True)
+        time.sleep(2)
+    except Exception as e:
+        print("未找到扫码标签:", str(e)[:60], flush=True)
+
+    shot = False
+    try:
+        img = page.locator("img[src^='data:image/png;base64']").first
+        if img.count() > 0 and img.is_visible():
+            img.screenshot(path=QR)
+            shot = True
+    except Exception as e:
+        print("截取二维码失败:", str(e)[:60], flush=True)
+    if not shot:
         try:
-            loc = page.get_by_text(t, exact=True).first
-            if loc.count() > 0 and loc.is_visible():
-                loc.click(timeout=1500)
-                time.sleep(0.4)
+            page.screenshot(path=QR, full_page=False)
+            shot = True
         except Exception:
             pass
+    if shot:
+        print("二维码已保存:", QR, flush=True)
+        try:
+            subprocess.Popen(["open", QR])
+        except Exception:
+            pass
+    return shot
 
 
-def _open_from_course(page, ctx):
-    """从课程页「课程问答」入口跳转；返回问答页对象。"""
-    page.goto(zhs_config.course_url(), wait_until="domcontentloaded", timeout=60000)
-    page.wait_for_timeout(6000)
-    _dismiss(page)
+def _wait_portal(page, seconds=300):
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        time.sleep(3)
+        if _portal_ready(page):
+            return True
+    return False
 
-    # 顶栏可能折叠，先点「更多」展开
+
+def _open_qa_from_portal(page, ctx):
+    """在门户找到课程「问答」入口并进入；返回问答页或 None。"""
+    entries = _dump_qa_entries(page)
+    print("门户问答入口:", entries, flush=True)
+    if not entries:
+        return None
+
+    before = len(ctx.pages)
+    x, y = entries[0]["x"], entries[0]["y"]
     try:
-        page.get_by_text("更多", exact=True).first.click(timeout=4000)
-        time.sleep(1)
-    except Exception:
-        pass
-
-    href = page.evaluate(
-        """() => { const a = document.querySelector('a[href*="qah5.zhihuishu.com"]'); return a ? a.href : ''; }""")
-    if not href:
-        href = zhs_config.qa_url()
-    print("问答入口:", href, flush=True)
-
-    # 优先真实点击（target=_blank 会开新标签）
-    try:
-        with ctx.expect_page(timeout=15000) as info:
-            page.locator('a[href*="qah5.zhihuishu.com"]').first.click(timeout=6000)
-        qa = info.value
-        print("已从课程页跳转", flush=True)
+        page.mouse.click(x, y)
+        print(f"已点击门户问答 ({x},{y})", flush=True)
     except Exception as e:
-        print("点击跳转失败，改为同页打开:", str(e)[:80], flush=True)
-        qa = ctx.new_page()
-        qa.goto(href, wait_until="domcontentloaded", timeout=90000)
+        print("点击失败:", str(e)[:60], flush=True)
+        return None
+
+    qa = None
+    for _ in range(15):
+        time.sleep(1)
+        if len(ctx.pages) > before:
+            qa = ctx.pages[-1]
+            break
+        if QA_HOST in page.url:
+            qa = page
+            break
+    if qa is None:
+        # 兜底：用 JS 触发最近的可点击祖先
+        try:
+            page.evaluate("""() => {
+              const leaf = [...document.querySelectorAll('*')].find(e =>
+                e.children.length === 0 && ['问答','课程问答'].includes((e.innerText||'').trim()));
+              if (!leaf) return;
+              let n = leaf;
+              for (let i = 0; i < 5 && n; i++) {
+                if (getComputedStyle(n).cursor === 'pointer') { n.click(); return; }
+                n = n.parentElement;
+              }
+              leaf.click();
+            }""")
+            time.sleep(5)
+        except Exception:
+            pass
+        if QA_HOST in page.url:
+            qa = page
+        elif len(ctx.pages) > before:
+            qa = ctx.pages[-1]
+    if qa is None:
+        return None
     try:
         qa.wait_for_load_state("domcontentloaded", timeout=30000)
     except Exception:
         pass
-    qa.wait_for_timeout(5000)
+    qa.wait_for_timeout(6000)
     return qa
-
-
-def _logged_in(page):
-    try:
-        if QA_HOST not in page.url:
-            return False
-        body = page.evaluate("() => document.body.innerText || ''")
-        return any(k in body for k in ("我的提问", "全部问题", "我要提问", "回答"))
-    except Exception:
-        return False
 
 
 def main():
@@ -89,59 +169,54 @@ def main():
                                args=["--disable-blink-features=AutomationControlled",
                                      "--no-proxy-server", "--mute-audio"])
         ctx = b.new_context(storage_state="state/storage_state.json",
-                            viewport={"width": 1440, "height": 900},
+                            viewport={"width": 1440, "height": 1000},
                             locale="zh-CN", timezone_id="Asia/Shanghai")
         page = ctx.new_page()
-        qa = _open_from_course(page, ctx)
-        print("当前页:", qa.url[:120], flush=True)
+        page.goto(PORTAL, wait_until="domcontentloaded", timeout=90000)
+        page.wait_for_timeout(6000)
+        print("门户:", page.url[:110], flush=True)
 
-        logged = _logged_in(qa)
-        if logged:
-            print("问答子站登录态仍有效，无需扫码", flush=True)
-        else:
-            # 登录页默认停在「账号登录」，切到「扫码」
-            try:
-                qa.get_by_text("扫码", exact=True).first.click(timeout=6000)
-                print("已切到扫码登录", flush=True)
-                time.sleep(2)
-            except Exception as e:
-                print("未找到扫码标签:", str(e)[:60], flush=True)
-
-            shot = False
-            try:
-                img = qa.locator("img[src^='data:image/png;base64']").first
-                if img.count() > 0 and img.is_visible():
-                    img.screenshot(path=QR)
-                    shot = True
-            except Exception as e:
-                print("截取二维码失败:", str(e)[:60], flush=True)
-            if not shot:
-                qa.screenshot(path=QR, full_page=False)
-            print("二维码已保存:", QR, flush=True)
-            try:
-                subprocess.Popen(["open", QR])
-            except Exception:
-                pass
-
-            deadline = time.time() + 300
-            while time.time() < deadline:
-                time.sleep(3)
-                if _logged_in(qa):
-                    logged = True
-                    print("登录成功:", qa.url[:110], flush=True)
-                    break
+        portal_ok = False
+        if _on_login(page):
+            print("门户登录态已过期，需要扫码", flush=True)
+            if not _scan_qr(page):
+                print("二维码获取失败，退出", flush=True)
+                b.close()
+                return
+            if _wait_portal(page, 600):
+                portal_ok = True
+                print("门户登录成功:", page.url[:100], flush=True)
             else:
-                print("等待扫码超时", flush=True)
+                print("等待扫码超时，未写回 state", flush=True)
+                b.close()
+                return
+        else:
+            portal_ok = _portal_ready(page)
+            print("门户登录态有效:", portal_ok, flush=True)
 
-        if not logged:
-            print("未登录成功，保留原有登录态，不写回 state", flush=True)
+        if not portal_ok:
+            print("门户页面状态异常，退出", flush=True)
             b.close()
             return
 
-        time.sleep(4)
-        ctx.storage_state(path="state/qa_state.json")
+        # 门户会话先落到 storage_state，避免扫码白费
         ctx.storage_state(path="state/storage_state.json")
-        print("登录态已保存: state/qa_state.json 与 state/storage_state.json", flush=True)
+
+        qa = _open_qa_from_portal(page, ctx)
+        if qa is None:
+            print("未能从门户进入问答页", flush=True)
+            b.close()
+            return
+        print("问答页:", qa.url[:140], flush=True)
+        body = _text(qa)
+        print("问答内容长度:", len(body), "| 片段:", body[:120].replace("\n", " | "), flush=True)
+
+        if QA_HOST in qa.url and len(body) > 80:
+            time.sleep(3)
+            ctx.storage_state(path="state/qa_state.json")
+            print("问答登录态已保存: state/qa_state.json", flush=True)
+        else:
+            print("问答页未正常打开，未写 qa_state", flush=True)
         try:
             qa.screenshot(path="state/qa_after.png")
         except Exception:
