@@ -15,7 +15,7 @@ import sys
 import time
 
 SCRIPT_HABIT = "habit_daily.py"
-SCRIPT_QA = "qa_daily.py"
+SCRIPT_QA = "qa_all.py"
 
 
 def spawn(cmd):
@@ -29,6 +29,7 @@ def main():
                     help="起始章节（如 2.1）；不填则读 config.json 的 habitChapter")
     ap.add_argument("--qa-max", type=int, default=3)
     ap.add_argument("--qa-max-answers", type=int, default=3)
+    ap.add_argument("--qa-ask", type=int, default=1, help="本次发布几条提问，0 表示只答不问")
     ap.add_argument("--skip-habit", action="store_true")
     ap.add_argument("--skip-qa", action="store_true")
     args = ap.parse_args()
@@ -44,6 +45,7 @@ def main():
         procs.append(("habit", spawn(habit_cmd)))
     if not args.skip_qa:
         procs.append(("qa", spawn([sys.executable, "-u", SCRIPT_QA,
+                                   "--ask", str(args.qa_ask),
                                    "--max", str(args.qa_max),
                                    "--max-answers", str(args.qa_max_answers)])))
 

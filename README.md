@@ -28,6 +28,7 @@
 | 进度 | 每节播完刷新核对真实进度，未满 90% 会拖回断点补刷 |
 | 时长 | 每天播放固定时长（默认 25 分钟），满足「每日学习 ≥25 分钟记 1 天」的规律学习规则 |
 | 问答 | 从「最新」列表挑回复少的问题作答，并对回答过自己提问的同学做互惠回答 |
+| 提问 | 每天从内置题库发 1 条与课程相关的问题，按顺序轮换、不重复；问答分同时看提问与回答 |
 | 并发 | 播放与问答可同时跑，互不阻塞 |
 
 > 平台按**真实观看时长**折算进度。实测 1.5 倍速只能刷到约 65%（≈1/1.5），所以默认 1.0 倍速。
@@ -218,15 +219,17 @@ python daily_all.py
 等价于同时执行：
 
 - `habit_daily.py --minutes 25`：播放 25 分钟，播完自动重播，累计当日学习时长
-- `qa_daily.py --max 3`：挑 3 条回复少的新问题作答
+- `qa_all.py`：先发 1 条与课程相关的提问，再挑 3 条回复少的新问题作答
 
 也可以单独跑：
 
 ```bash
 python habit_daily.py --minutes 25      # 只刷学习时长
 python habit_daily.py --chapter 2.1     # 指定从哪一节开始
+python qa_ask.py --dry-run              # 只看下一条要发什么
+python qa_ask.py --count 1              # 只发提问
 python qa_daily.py --dry-run            # 只看候选题目，不提交
-python qa_daily.py --max 3              # 只做问答
+python qa_daily.py --max 3              # 只做回答
 ```
 
 ---
@@ -296,7 +299,10 @@ crontab -e
 | `daily_all.py` | `--habit-minutes` | 每日播放分钟数，默认 25 |
 | | `--chapter` | 从哪一节开始播放，默认读 `config.json` 的 `habitChapter` |
 | | `--qa-max` | 问答最多答几题，默认 3 |
+| | `--qa-ask` | 每日提问条数，默认 1；填 0 表示只答不问 |
 | | `--skip-habit` / `--skip-qa` | 跳过其中一个子任务 |
+| `qa_ask.py` | `--count` | 本次发布几条提问，默认 1 |
+| | `--dry-run` | 只列选题，不发布 |
 | `habit_daily.py` | `--minutes` | 播放分钟数，默认 25 |
 | | `--chapter` | 从哪一节开始播放 |
 | `qa_daily.py` | `--max` | 本次最多回答几题，默认 3 |
@@ -343,6 +349,8 @@ crontab -e
 | `login.py` | 扫码登录 |
 | `habit_daily.py` | 每日学习时长 |
 | `qa_daily.py` | 课程问答作答与互惠 |
+| `qa_ask.py` | 每日提问（内置题库轮换，记录在 `state/qa_asked.json`） |
+| `qa_all.py` | 问答串行入口：先提问，再回答 |
 | `qa_login.py` | 问答子站登录 |
 | `daily_all.py` | 每日任务并发入口 |
 | `zhs_config.py` | 统一读取 `config.json` / 环境变量 |

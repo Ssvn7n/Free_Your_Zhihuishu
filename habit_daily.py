@@ -155,8 +155,14 @@ def main():
                 print(f"[{now()}] 循环异常（已忽略）: {str(e)[:80]}", flush=True)
             time.sleep(5)
 
-        print(f"[{now()}] 完成 {args.minutes} 分钟播放", flush=True)
-        ctx.storage_state(path="state/storage_state.json")
+        elapsed_min = int((time.time() - start) / 60)
+        print(f"[{now()}] 本次实际播放 {elapsed_min} 分钟（目标 {args.minutes}）", flush=True)
+        if elapsed_min < args.minutes - 1:
+            print(f"[{now()}] 未达目标：页面可能被关闭或播放中断，建议补跑 --minutes {args.minutes - elapsed_min}", flush=True)
+        try:
+            ctx.storage_state(path="state/storage_state.json")
+        except Exception:
+            pass
         b.close()
 
 
