@@ -214,13 +214,24 @@ def answer_one(page, qid, text):
 
 def answerers_of(page, qid, my_name):
     """读取我某条提问下的回答者昵称（排除自己）。"""
-    page.goto(zhs_config.qa_detail_url(qid), wait_until="commit", timeout=60000)
+    page.goto(zhs_config.qa_detail_url(qid), wait_until="domcontentloaded", timeout=60000)
+    time.sleep(3)
     for _ in range(8):
+        try:
+            if "问答详情" in (page.evaluate("() => document.body.innerText||''") or ""):
+                break
+        except Exception:
+            # SPA 路由切换时旧执行上下文可能被销毁，等页面稳定后重试
+            pass
         time.sleep(2)
-        if "问答详情" in (page.evaluate("() => document.body.innerText||''")):
+    names = []
+    for _ in range(3):
+        try:
+            names = page.evaluate("""() => Array.from(document.querySelectorAll('[class*=answer-item],[class*=answerItem]'))
+                .map(e => (e.innerText||'').trim().split('\\n')[0]).filter(Boolean)""")
             break
-    names = page.evaluate("""() => Array.from(document.querySelectorAll('[class*=answer-item],[class*=answerItem]'))
-        .map(e => (e.innerText||'').trim().split('\\n')[0]).filter(Boolean)""")
+        except Exception:
+            time.sleep(2)
     return [n for n in names if n and n != my_name]
 
 
