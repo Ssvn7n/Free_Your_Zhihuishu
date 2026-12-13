@@ -21,7 +21,7 @@ def run(script, args):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ask", type=int, default=1, help="本次发布几条提问")
+    ap.add_argument("--ask", type=int, default=2, help="本次发布几条提问")
     ap.add_argument("--max", type=int, default=3, help="本次最多回答几题")
     ap.add_argument("--max-answers", type=int, default=3, help="只挑回答数不超过该值的题目")
     args = ap.parse_args()

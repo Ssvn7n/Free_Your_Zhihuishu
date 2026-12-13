@@ -25,6 +25,7 @@ for _k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY"
 from playwright.sync_api import sync_playwright
 
 import zhs_config
+from browser import LAUNCH_ARGS, build_ua
 
 STATE = Path("state/qa_history.json")
 
@@ -315,12 +316,15 @@ def main():
     st = load_state()
 
     with sync_playwright() as pw:
-        b = pw.chromium.launch(channel="msedge", headless=True,
-                               args=["--disable-blink-features=AutomationControlled",
-                                     "--no-proxy-server", "--mute-audio"])
+        channel = zhs_config.load().get("browserChannel") or None
+        launch_kwargs = {"headless": True, "args": list(LAUNCH_ARGS)}
+        if channel:
+            launch_kwargs["channel"] = channel
+        b = pw.chromium.launch(**launch_kwargs)
         ctx = b.new_context(storage_state="state/qa_state.json",
                             viewport={"width": 1440, "height": 900},
-                            locale="zh-CN", timezone_id="Asia/Shanghai")
+                            locale="zh-CN", timezone_id="Asia/Shanghai",
+                            user_agent=build_ua(b, channel))
         page = ctx.new_page()
         page = open_qa(page)
         time.sleep(2)
@@ -359,7 +363,9 @@ def main():
                 print(f"[{now()}] 识别到我的提问 {len(mine)} 条", flush=True)
 
         # 未答过、非本人、回答数少、能匹配答案
+        # 单批内同一段答案文本只用一次：避免同批复读被判「重复帖」而无效
         cands = []
+        used_text = set()
         for q in qs:
             if not q["id"] or str(q["id"]) in st["answered"]:
                 continue
@@ -370,6 +376,9 @@ def main():
             text = pick_answer(q["title"])
             if not text:
                 continue
+            if text in used_text:
+                continue
+            used_text.add(text)
             cands.append((q, text))
 
         print(f"[{now()}] 可答候选 {len(cands)} 条", flush=True)
@@ -383,12 +392,20 @@ def main():
         done = 0
         for q, text in cands[:args.max]:
             ok = answer_one(page, q["id"], text)
+            if not ok:
+                print(f"[{now()}] 回答 {q['id']} 首次失败，重载页面后重试 1 次", flush=True)
+                try:
+                    page.reload(wait_until="domcontentloaded", timeout=45000)
+                    time.sleep(4)
+                except Exception:
+                    pass
+                ok = answer_one(page, q["id"], text)
             print(f"[{now()}] 回答 {q['id']} -> {'成功' if ok else '失败'}", flush=True)
             if ok:
                 st["answered"][str(q["id"])] = time.strftime("%Y-%m-%d %H:%M")
                 done += 1
                 save_state(st)
-            time.sleep(random.randint(2, 5))
+            time.sleep(random.randint(12, 30))
 
         # 互惠：回我提问的人，答一条他提的问题
         recip = 0
