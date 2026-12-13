@@ -30,11 +30,10 @@ def build_parser():
     parser = argparse.ArgumentParser(prog="zhs-auto", description="智慧树浏览器自动化刷课脚本")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_login = sub.add_parser("login", help="扫码登录并保存登录态")
-    p_login.add_argument("--headless", action="store_true", help="无头模式（登录建议有头）")
+    p_login = sub.add_parser("login", help="扫码登录并保存登录态（始终显示窗口）")
 
     p_recon = sub.add_parser("recon", help="侦察：采集课程列表与网络请求")
-    p_recon.add_argument("--headless", action="store_true")
+    p_recon.add_argument("--headed", action="store_true", help="显示浏览器窗口（默认无头）")
     p_recon.add_argument("-o", "--out", default="recon.json")
     p_recon.add_argument("--url", default=None, help="直接打开指定课程/学习页 URL")
 
@@ -43,8 +42,8 @@ def build_parser():
     p_run.add_argument("-s", "--speed", type=float, default=1.0, help="播放倍速（默认 1.0；平台按真实观看时长折算，倍速越高越难刷满）")
     p_run.add_argument("--start", default=None, help="从指定章节开始（如 1.10）")
     p_run.add_argument("--limit", type=int, default=None, help="本次最多刷几个视频（用于小范围验证）")
-    p_run.add_argument("--channel", default=None, help="浏览器内核（msedge/chrome，默认读 config.json 的 browserChannel，缺省 msedge）")
-    p_run.add_argument("--headless", action="store_true", help="无头模式")
+    p_run.add_argument("--channel", default=None, help="浏览器内核（留空=内置 Chromium；msedge/chrome=系统浏览器）")
+    p_run.add_argument("--headed", action="store_true", help="显示浏览器窗口（默认无头运行，不打扰日常使用）")
 
     return parser
 
@@ -59,15 +58,15 @@ def main():
 
     if args.command == "login":
         from login import qr_login
-        qr_login(state_dir=state_dir, headless=args.headless, log=log)
+        qr_login(state_dir=state_dir, headless=False, log=log)
     elif args.command == "recon":
         from recon import run_recon
-        run_recon(state_dir=state_dir, headless=args.headless, out=args.out, url=args.url, log=log)
+        run_recon(state_dir=state_dir, headless=not args.headed, out=args.out, url=args.url, log=log)
     elif args.command == "run":
         from browser import Browser
         from commander import Commander
-        channel = args.channel or cfg.get("browserChannel") or "msedge"
-        browser = Browser(state_dir=state_dir, headless=args.headless, channel=channel)
+        channel = args.channel or cfg.get("browserChannel") or None
+        browser = Browser(state_dir=state_dir, headless=not args.headed, channel=channel)
         context = browser.start()
         page = context.new_page()
         cmd = Commander(page, args.course, speed=args.speed, start=args.start,

@@ -213,8 +213,15 @@ python main.py run -c <课程ID> --limit 3       # 只刷 3 个
 ### 每日学习 + 问答（推荐）
 
 ```bash
-python daily_all.py
+python daily_guard.py --minutes 25 --max 3   # 带登录校验与自动补跑的守护入口（推荐）
+python daily_all.py                          # 不带任何校验的裸入口
 ```
+
+`daily_guard.py` 在 `daily_all.py` 外面加了三层保护：
+
+1. **前置校验**：先探测学习报告页，被重定向到登录域即判定登录失效；
+2. **自动续期**：失效时自动调用 `login_qr3.py` 出二维码（含定时换码），最多 2 轮；
+3. **自动补跑**：播放中途检测到掉登录（`LOGIN_LOST`）或时长不足，重新扫码后只补跑剩余分钟；问答因掉登录拿到 0 条题目时补跑一次。
 
 等价于同时执行：
 
@@ -353,6 +360,7 @@ crontab -e
 | `qa_all.py` | 问答串行入口：先提问，再回答 |
 | `qa_login.py` | 问答子站登录 |
 | `daily_all.py` | 每日任务并发入口 |
+| `daily_guard.py` | 每日任务守护入口：登录校验 + 自动续期 + 掉线补跑 |
 | `zhs_config.py` | 统一读取 `config.json` / 环境变量 |
 | `config.example.json` | 配置模板（复制为 `config.json` 后填写） |
 | `recon.py` | 侦察工具：采集课程列表与网络请求，便于二次开发 |

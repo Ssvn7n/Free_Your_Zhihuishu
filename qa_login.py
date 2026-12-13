@@ -19,6 +19,7 @@ for _k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY"
 from playwright.sync_api import sync_playwright
 
 import zhs_config
+from browser import LAUNCH_ARGS, build_ua
 
 PORTAL = "https://onlineweb.zhihuishu.com/onlinestuh5"
 QR = os.path.abspath("state/qa_qrcode.png")
@@ -164,13 +165,15 @@ def _open_qa_from_portal(page, ctx):
 def main():
     os.makedirs("state", exist_ok=True)
     with sync_playwright() as pw:
-        channel = zhs_config.load().get("browserChannel") or "msedge"
-        b = pw.chromium.launch(channel=channel, headless=False,
-                               args=["--disable-blink-features=AutomationControlled",
-                                     "--no-proxy-server", "--mute-audio"])
+        channel = zhs_config.load().get("browserChannel") or None
+        launch_kwargs = {"headless": False, "args": list(LAUNCH_ARGS)}
+        if channel:
+            launch_kwargs["channel"] = channel
+        b = pw.chromium.launch(**launch_kwargs)
         ctx = b.new_context(storage_state="state/storage_state.json",
                             viewport={"width": 1440, "height": 1000},
-                            locale="zh-CN", timezone_id="Asia/Shanghai")
+                            locale="zh-CN", timezone_id="Asia/Shanghai",
+                            user_agent=build_ua(b, channel))
         page = ctx.new_page()
         page.goto(PORTAL, wait_until="domcontentloaded", timeout=90000)
         page.wait_for_timeout(6000)
