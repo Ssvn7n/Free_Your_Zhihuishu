@@ -176,6 +176,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--wait", type=int, default=300, help="总等待扫码秒数")
     ap.add_argument("--refresh", type=int, default=240, help="每 N 秒刷新二维码（码约 5 分钟失效）")
+    ap.add_argument("--poll", type=int, default=5, help="每 N 秒校验一次登录态（默认 5 秒）")
     ap.add_argument("--headed", action="store_true", help="显示浏览器窗口")
     args = ap.parse_args()
 
@@ -202,8 +203,9 @@ def main():
         t0 = time.time()
         last_refresh = time.time()
         hit = ""
+        poll = max(1, int(args.poll))
         while time.time() - t0 < args.wait:
-            time.sleep(4)
+            time.sleep(poll)
             hit = logged_in(page)
             if hit:
                 break

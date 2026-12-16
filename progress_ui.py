@@ -3,9 +3,9 @@
 本地起一个只监听 127.0.0.1 的小服务，用 Edge/Chrome 应用窗口（或默认浏览器）
 打开网页版控制台，实时显示：
 
-  1. 登录态：轻量探测本地会话是否有效（只用 cookie 请求报告页，不启动浏览器）；
-     失效时在页面里点「扫码登录」，二维码直接画在页面里并每 200 秒自动换码，
-     扫码成功后写入 state/login_status.json，页面显示「登录态已注册 · 时间」；
+  1. 登录态：轻量探测本地会话是否有效（只用 cookie 请求报告页，不启动浏览器；空闲时每 5 秒校验一次）；
+     失效时在页面里点「扫码登录」，二维码直接画在页面里并每 200 秒自动换码，页面每 5 秒刷新二维码、
+     login_qr3 每 5 秒校验登录态，扫码成功后写入 state/login_status.json，页面显示「登录态已注册 · 时间」；
   2. 今日任务：播放分钟 / 作答上限 / 发布提问数可调，一键启动 daily_all.py，
      实时显示已播分钟、视频进度、提问与作答结果；
   3. 实时日志：滚动显示 daily_all.py 的输出（同时落盘 run_ui_*.log）。
@@ -38,6 +38,8 @@ STATE_DIR = BASE / "state"
 QR_PNG = STATE_DIR / "qr_now.png"
 LOGIN_STATUS = STATE_DIR / "login_status.json"
 STORAGE_STATE = STATE_DIR / "storage_state.json"
+LOGIN_CHECK_INTERVAL = 5.0   # 登录态/扫码结果校验间隔（秒）
+QR_RELOAD_MS = 5000          # 页面刷新二维码图片间隔（毫秒）
 REPORT_URL = ("https://stuonline.zhihuishu.com/stuonline/stuLearnReportNew/index"
               "?recruitId=465795&courseId=1000010112")
 LOGIN_GATE_HOSTS = ("passport.zhihuishu.com", "login.zhihuishu.com")
@@ -221,6 +223,22 @@ class Controller:
         self.task_proc = None
         self._log_fh = None
         self.pending_autostart = None
+        self._stop = threading.Event()
+
+    def start_monitor(self):
+        """后台每 LOGIN_CHECK_INTERVAL 秒校验一次登录态（空闲/未在扫码/无任务时）。"""
+        threading.Thread(target=self._monitor_worker, daemon=True).start()
+
+    def _monitor_worker(self):
+        while not self._stop.wait(LOGIN_CHECK_INTERVAL):
+            with self.lock:
+                if self.login["proc_state"] in ("starting", "qr_waiting"):
+                    continue  # 扫码阶段由 login_qr3 每 5 秒校验
+                if self.probe.get("running"):
+                    continue
+                if self.task_proc and self.task_proc.poll() is None:
+                    continue  # 任务运行期间掉线由日志判定，不叠加 HTTP 探测
+            self.probe_async()
 
     # ---- 登录态探测 ----
     def probe_async(self):
@@ -257,7 +275,8 @@ class Controller:
                               lines=[], started_at=time.time())
             try:
                 self.login_proc = subprocess.Popen(
-                    [sys.executable, "-u", "login_qr3.py", "--wait", "600", "--refresh", "200"],
+                    [sys.executable, "-u", "login_qr3.py", "--wait", "600",
+                     "--refresh", "200", "--poll", str(int(LOGIN_CHECK_INTERVAL))],
                     cwd=str(BASE), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                     text=True, bufsize=1, start_new_session=True)
             except Exception as e:
@@ -293,7 +312,7 @@ class Controller:
                     self.login["lines"] = (self.login["lines"] + [line])[-40:]
                     if "二维码已保存" in line:
                         self.login["proc_state"] = "qr_waiting"
-                        self.login["detail"] = "等待扫码（二维码每 200 秒自动换码）"
+                        self.login["detail"] = "等待扫码（登录态每 5 秒校验一次，二维码每 200 秒换码）"
                     elif "刷新二维码" in line:
                         self.login["detail"] = "已刷新二维码：" + line[:40]
                     elif "检测到登录成功" in line:
@@ -468,6 +487,7 @@ class Controller:
         return {"now": now, "login": login, "task": t}
 
     def shutdown(self):
+        self._stop.set()
         self.cancel_login()
 
 
@@ -692,7 +712,7 @@ HTML = r"""<!DOCTYPE html>
     <pre id="log">尚无日志：点击「开始今日任务」后，这里实时滚动输出。</pre>
   </section>
 
-  <footer>状态每 1.5 秒自动刷新 · 停止服务请在终端按 Ctrl+C</footer>
+  <footer>登录态与二维码每 5 秒校验/刷新 · 任务进度每 1.5 秒自动刷新 · 停止服务请在终端按 Ctrl+C</footer>
 </div>
 <div class="offline" id="offline" hidden>与本地服务连接中断，请确认 progress_ui.py 仍在运行</div>
 
@@ -735,10 +755,10 @@ function render(s) {
     phText.textContent = "登录态有效，无需扫码";
   } else if (L.overall === "waiting") {
     desc = (L.detail || "正在生成二维码…") + (L.elapsed ? " · 已等待 " + L.elapsed + "s" : "");
-    hint = "用「知到」APP 扫码；二维码约 5 分钟失效，等待期间每 200 秒自动换码。扫码成功后会自动开始任务（如为自动模式）。";
+    hint = "用「知到」APP 扫码；二维码约 5 分钟失效，等待期间每 200 秒自动换码，页面每 5 秒刷新二维码并校验登录态。扫码成功后会自动开始任务（如为自动模式）。";
     if (L.qr.exists) {
       qr.hidden = false; ph.hidden = true;
-      if (Date.now() - lastQrReload > 2500) {
+      if (Date.now() - lastQrReload > 5000) {
         lastQrReload = Date.now();
         qr.src = "/qr.png?t=" + Date.now();
       }
@@ -911,6 +931,7 @@ def main():
         ctrl.pending_autostart = {"minutes": args.minutes, "qa_max": args.qamax, "qa_ask": args.ask}
         print("[ui] 自动开始模式：登录有效将直接开始 %d 分钟播放 / 最多 %d 条作答 / %d 条提问；"
               "登录失效则等待页面扫码后自动开始" % (args.minutes, args.qamax, args.ask), flush=True)
+    ctrl.start_monitor()
     ctrl.probe_async()
     opened = open_window(url, args.no_open)
     if opened != "none":

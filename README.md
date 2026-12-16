@@ -251,7 +251,7 @@ python daily_all.py --ui              # 同上，等价于 progress_ui.py --auto
 
 启动后会在本机 `127.0.0.1` 起一个只供本机访问的小服务，并用 Edge/Chrome 应用窗口（无地址栏）弹出页面，包含三个区域：
 
-- **登录态**：自动探测本地会话是否有效；失效时点「扫码登录」，二维码直接显示在页面里（每 200 秒自动换码），扫码成功后显示「登录态已注册 · 时间」。同时会写入 `state/login_status.json` 供下次核对；
+- **登录态**：自动探测本地会话是否有效（空闲时每 5 秒校验一次）；失效时点「扫码登录」，二维码直接显示在页面里（页面每 5 秒刷新二维码、登录态每 5 秒校验，二维码本身每 200 秒自动换码），扫码成功后显示「登录态已注册 · 时间」。同时会写入 `state/login_status.json` 供下次核对；
 - **今日任务**：可调播放分钟 / 作答上限 / 发布提问数，实时显示已播分钟、视频进度、提问与作答结果；
 - **实时日志**：滚动显示 `daily_all.py` 的输出（同时落盘 `run_ui_*.log`）。
 
@@ -261,7 +261,9 @@ python daily_all.py --ui              # 同上，等价于 progress_ui.py --auto
 
 ## 六、让它每天自动跑
 
-脚本不常驻，用系统自带的定时任务即可。**建议固定一个时间（例如 20:30）**，贴近真实作息更稳妥。
+脚本不常驻，用系统自带的定时任务即可。**建议固定一个时间（例如 19:30）**，贴近真实作息更稳妥。
+
+推荐用**可视控制台 + 无头浏览器**方案：定点启动 `progress_ui.py --autostart`，自动弹出控制台窗口；课程播放与问答仍由无头浏览器在后台执行，登录失效时二维码直接显示在控制台里，登录态与二维码每 5 秒校验/刷新一次，扫码成功后自动续期并开始当日任务。
 
 ### macOS（launchd）
 
@@ -276,11 +278,15 @@ python daily_all.py --ui              # 同上，等价于 progress_ui.py --auto
   <key>ProgramArguments</key>
   <array>
     <string>/usr/bin/python3</string>
-    <string>/绝对路径/zhs-auto/daily_all.py</string>
+    <string>/绝对路径/zhs-auto/progress_ui.py</string>
+    <string>--autostart</string>
+    <string>--minutes</string><string>25</string>
+    <string>--max</string><string>3</string>
+    <string>--ask</string><string>2</string>
   </array>
   <key>WorkingDirectory</key><string>/绝对路径/zhs-auto</string>
   <key>StartCalendarInterval</key>
-  <dict><key>Hour</key><integer>20</integer><key>Minute</key><integer>30</integer></dict>
+  <dict><key>Hour</key><integer>19</integer><key>Minute</key><integer>30</integer></dict>
   <key>StandardOutPath</key><string>/tmp/zhs-daily.log</string>
   <key>StandardErrorPath</key><string>/tmp/zhs-daily.log</string>
 </dict></plist>
@@ -294,21 +300,21 @@ launchctl load ~/Library/LaunchAgents/com.zhs.daily.plist
 
 ```bash
 crontab -e
-# 每天 20:30 执行
-30 20 * * * cd /绝对路径/zhs-auto && /usr/bin/python3 daily_all.py >> /tmp/zhs-daily.log 2>&1
+# 每天 19:30 执行（控制台窗口 + 无头浏览器）
+30 19 * * * cd /绝对路径/zhs-auto && /usr/bin/python3 progress_ui.py --autostart --minutes 25 --max 3 --ask 2 >> /tmp/zhs-daily.log 2>&1
 ```
 
 ### Windows（任务计划程序）
 
 1. 打开「任务计划程序」→ 创建基本任务
-2. 触发器选「每天」，时间填 20:30
+2. 触发器选「每天」，时间填 19:30
 3. 操作选「启动程序」：
    - 程序：`python`
-   - 参数：`daily_all.py`
+   - 参数：`progress_ui.py --autostart --minutes 25 --max 3 --ask 2`
    - 起始位置：项目文件夹的绝对路径
 4. 若勾选「不管用户是否登录都要运行」，需一并配置好用户凭据
 
-> 定时任务的前提：到点时电脑**开机且联网**。笔记本合盖会挂起，建议插电并关闭休眠。
+> 若不需要弹窗、只跑后台，仍可把入口换成 `daily_all.py --habit-minutes 25 --qa-max 3 --qa-ask 2`（或 `daily_guard.py` 带自动补跑）。
 
 ---
 
