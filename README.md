@@ -239,6 +239,24 @@ python qa_daily.py --dry-run            # 只看候选题目，不提交
 python qa_daily.py --max 3              # 只做回答
 ```
 
+### 可视化控制台（可选）
+
+不想盯着终端滚动日志，或者登录过期时想让二维码直接出现在屏幕上，可以用网页控制台（零额外依赖，只用 Python 标准库）：
+
+```bash
+python progress_ui.py                 # 打开控制台，手动点「开始今日任务」
+python progress_ui.py --autostart     # 打开并自动开始（登录失效则先等扫码，扫完自动开始）
+python daily_all.py --ui              # 同上，等价于 progress_ui.py --autostart
+```
+
+启动后会在本机 `127.0.0.1` 起一个只供本机访问的小服务，并用 Edge/Chrome 应用窗口（无地址栏）弹出页面，包含三个区域：
+
+- **登录态**：自动探测本地会话是否有效；失效时点「扫码登录」，二维码直接显示在页面里（每 200 秒自动换码），扫码成功后显示「登录态已注册 · 时间」。同时会写入 `state/login_status.json` 供下次核对；
+- **今日任务**：可调播放分钟 / 作答上限 / 发布提问数，实时显示已播分钟、视频进度、提问与作答结果；
+- **实时日志**：滚动显示 `daily_all.py` 的输出（同时落盘 `run_ui_*.log`）。
+
+控制台只是 `daily_all.py` / `login_qr3.py` 的可视化外壳，不改变原有的播放倍速、问答策略与自动化行为；`daily_guard.py` 等命令行入口保持原样可用。
+
 ---
 
 ## 六、让它每天自动跑
@@ -308,6 +326,10 @@ crontab -e
 | | `--qa-max` | 问答最多答几题，默认 3 |
 | | `--qa-ask` | 每日提问条数，默认 1；填 0 表示只答不问 |
 | | `--skip-habit` / `--skip-qa` | 跳过其中一个子任务 |
+| | `--ui` | 打开可视化控制台并自动开始（可选，等同 `progress_ui.py --autostart`） |
+| `progress_ui.py` | `--autostart` | 打开控制台并自动开始今日任务 |
+| | `--minutes` / `--max` / `--ask` | 预填并用于自动开始的参数 |
+| | `--no-open` | 只起本地服务，不弹窗 |
 | `qa_ask.py` | `--count` | 本次发布几条提问，默认 1 |
 | | `--dry-run` | 只列选题，不发布 |
 | `habit_daily.py` | `--minutes` | 播放分钟数，默认 25 |
@@ -361,6 +383,7 @@ crontab -e
 | `qa_login.py` | 问答子站登录 |
 | `daily_all.py` | 每日任务并发入口 |
 | `daily_guard.py` | 每日任务守护入口：登录校验 + 自动续期 + 掉线补跑 |
+| `progress_ui.py` | 可视化控制台（可选）：登录二维码面板 + 播放/问答进度看板 + 实时日志 |
 | `zhs_config.py` | 统一读取 `config.json` / 环境变量 |
 | `config.example.json` | 配置模板（复制为 `config.json` 后填写） |
 | `recon.py` | 侦察工具：采集课程列表与网络请求，便于二次开发 |

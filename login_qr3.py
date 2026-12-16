@@ -244,6 +244,13 @@ def main():
         # 校验通过才落盘，避免用无效会话覆盖可用状态
         ctx.storage_state(path="state/qa_state.json")
         ctx.storage_state(path="state/storage_state.json")
+        try:
+            import json as _json
+            with open("state/login_status.json", "w", encoding="utf-8") as _f:
+                _json.dump({"ok": True, "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+                            "source": "qr"}, _f, ensure_ascii=False)
+        except Exception:
+            pass
         print("登录态已保存: state/qa_state.json, state/storage_state.json", flush=True)
         b.close()
         print("LOGIN_OK", flush=True)

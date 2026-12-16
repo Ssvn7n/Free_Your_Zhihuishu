@@ -32,7 +32,16 @@ def main():
     ap.add_argument("--qa-ask", type=int, default=2, help="本次发布几条提问，0 表示只答不问")
     ap.add_argument("--skip-habit", action="store_true")
     ap.add_argument("--skip-qa", action="store_true")
+    ap.add_argument("--ui", action="store_true",
+                    help="打开可视化控制台（可选）：登录二维码 + 实时进度，自动开始本参数对应的任务")
     args = ap.parse_args()
+
+    if args.ui:
+        cmd = [sys.executable, "-u", "progress_ui.py", "--autostart",
+               "--minutes", str(args.habit_minutes), "--max", str(args.qa_max),
+               "--ask", str(args.qa_ask)]
+        print("[daily_all] 通过可视化控制台执行: python3 progress_ui.py --autostart ...", flush=True)
+        return subprocess.call(cmd)
 
     procs = []
     t0 = time.time()
